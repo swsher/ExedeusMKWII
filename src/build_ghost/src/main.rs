@@ -15,7 +15,7 @@ fn get_custom_mii() -> Result<rkg_utils::Mii, Box<dyn Error>> {
 
     let is_favorite = true;
 
-    let name = String::from("tungtungtungsahur");
+    let name = String::from("tungtung");
 
     let build = rkg_utils::header::mii::Build::new(67, 67)?;
 
@@ -65,7 +65,7 @@ fn get_custom_mii() -> Result<rkg_utils::Mii, Box<dyn Error>> {
 
     let mole = rkg_utils::header::mii::Mole::new(false, 0, 0, 0)?;
 
-    let creator_name = String::from("triple t");
+    let creator_name = String::from("triplet");
 
     let mii = rkg_utils::Mii::new(girl, birthday, color, is_favorite, name, build, mii_type, creation_date, system_id, head, mingle, downloaded, hair, eyebrows, eyes, nose, lips, glasses, facial_hair, mole, creator_name);
 
@@ -74,17 +74,17 @@ fn get_custom_mii() -> Result<rkg_utils::Mii, Box<dyn Error>> {
 
 fn main() -> Result<(), Box<dyn Error>> {
 
-    let ghost_string = fs::read_to_string("../../files/testbc.txt")?;
+    let ghost_string = fs::read_to_string("../../files/start/lc.txt")?;
 
     // constructing the header
 
-    let ms_in_ghost = (ghost_string.len() as f64 * 500.0 * (1.0/60.0) + 1.0) as u32;
+    let ms_in_ghost = (ghost_string.len() as f64 * 500.0 * (1.0/60.0) + 1.0) as u32; // fix this later
     let igt = rkg_utils::header::InGameTime::from_milliseconds(ms_in_ghost)?;
 
-    let slot_id = rkg_utils::header::SlotId::BowsersCastle;
+    let slot_id = rkg_utils::header::SlotId::LuigiCircuit;
 
-    let vehicle = rkg_utils::header::combo::Vehicle::Jetsetter;
-    let character = rkg_utils::header::combo::Character::Waluigi;
+    let vehicle = rkg_utils::header::combo::Vehicle::FlameRunner;
+    let character = rkg_utils::header::combo::Character::FunkyKong;
     let combo = rkg_utils::Combo::new(vehicle, character)?;
 
     let date = rkg_utils::header::Date::new(2067, 6, 7)?;
@@ -106,30 +106,48 @@ fn main() -> Result<(), Box<dyn Error>> {
     let version = rkg_utils::header::location::constants::Version::Vanilla;
     let location = rkg_utils::header::Location::find_exact(country.into(), subregion.into(), version).unwrap();
 
-    let mii = rkg_utils::Mii::default();//get_custom_mii()?;
+    let mii = get_custom_mii()?;
 
     let header = rkg_utils::Header::new(igt, slot_id, combo, date, controller, transmission_mod, ghost_type, auto, laps, lap_splits, location, mii);
     
     // constructing the input data
 
     let compressed = false;
+    
+    let dpad_lookup = [rkg_utils::input_data::DPadButton::None, rkg_utils::input_data::DPadButton::Up, 
+    rkg_utils::input_data::DPadButton::Down, rkg_utils::input_data::DPadButton::Left, rkg_utils::input_data::DPadButton::Right];
 
     let mut controller_inputs = Vec::new();
-    let mut even = false;
+    let mut index = 0;
     let mut input_token = String::from("");
 
     for c in ghost_string.chars() {
         input_token.push(c);
-        if even {
-            let x: u8 = input_token.parse().unwrap();
-            let drift_flag = rkg_utils::input_data::DriftFlag::Disabled;
-            let dpad = rkg_utils::input_data::DPadButton::None;
-            let stick = rkg_utils::input_data::StickInput::new(x, 7)?;
-            let controller_input = rkg_utils::ControllerInput::new(true, false, false, drift_flag, false, false, false, dpad, stick, 1);
+        if index == 6 {
+            let x: u8 = (&input_token[0..2]).parse().unwrap();
+            let y: u8 = (&input_token[2..4]).parse().unwrap();
+            let button: u8 = (&input_token[4..6]).parse().unwrap();
+            let trick: u8 = (&input_token[6..7]).parse().unwrap();
+
+            let drift_flag = rkg_utils::input_data::DriftFlag::Disabled; // Change for manual
+            
+            // actually weird language
+            let dpad = dpad_lookup[trick as usize];
+            let stick = rkg_utils::input_data::StickInput::new(x, y)?;
+            
+            // cringe language
+            let accelerator: bool = (button & 1) != 0;
+            let brake: bool = (button & 2) != 0;
+            let item: bool = (button & 4) != 0;
+            let drift: bool = (button & 8) != 0;
+
+            let controller_input = rkg_utils::ControllerInput::new(accelerator, brake, drift, drift_flag, item, false, false, dpad, stick, 1);
+
             controller_inputs.push(controller_input);
             input_token = String::from("");
+            index = -1
         }
-        even = !even;
+        index += 1;
     }
 
     let input_data = rkg_utils::InputData::new(controller_inputs, compressed)?;
@@ -138,7 +156,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let mut ghost = rkg_utils::Ghost::new(header, input_data);
 
-    let _ = ghost.save_to_file("../../files/testbc.rkg")?;
+    let _ = ghost.save_to_file("../../files/start/lc.rkg")?;
 
     Ok(())
 }
